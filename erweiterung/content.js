@@ -1,5 +1,7 @@
-const protokolleA1 = ['GSM', 'GSM, 5G', 'LTE, 5G', 'LTE', 'GSM, LTE, 5G'];
-const protokolleTmobile = ['2G', '2G, 4G', '4G', '2G, 4G, 5G'];
+//const protokolleA1 = ['GSM', 'GSM, 5G', 'LTE, 5G', 'LTE', 'GSM, LTE, 5G']; preserving pre December 2026 mapping
+const protokolleA1 = ['GSM, 5G', 'LTE, 5G'];
+//const protokolleTmobile = ['2G', '2G, 4G', '4G', '2G, 4G, 5G']; preserving pre December 2026 mapping
+const protokolleA1oderTmobile = ['GSM', 'GSM, LTE', 'LTE', 'GSM, LTE, 5G'];
 const protokolleDrei = ['5G, GSM, LTE'];
 
 const labelA1 = "A1 Telekom Austria AG";
@@ -54,7 +56,7 @@ let latestLeistungen = [];
           if (response.data && Array.isArray(response.data) && 'leistung' in response.data[0]) {
             // Extract the leistung value from each item, format it to 2 decimal places, convert dot decimal separator to comma, and store the result in latestLeistungen
             latestLeistungen = response.data.map(item =>
-              String(item.leistung.toFixed(2)).replace('.', ',')
+              item.leistung
             );
           }
         } catch (e) {
@@ -246,6 +248,30 @@ style.textContent = `
     margin-left: auto !important;
   }
 
+  .cdk-overlay-pane.measurement-values-modal.mat-mdc-dialog-panel {
+    width: auto !important;
+  }
+
+  .mat-mdc-dialog-content.mdc-dialog__content {
+    padding: 0px 10px 10px !important;
+  }
+
+  .measurement-table[_ngcontent-ng-c3791781560] th[_ngcontent-ng-c3791781560] {
+    padding: 10px 10px !important;
+  }
+
+  .measurement-table[_ngcontent-ng-c3791781560] th[_ngcontent-ng-c3791781560] {
+    white-space: wrap !important;
+  }
+
+  .mat-mdc-dialog-title {
+    padding-left: 10px !important;
+  }
+
+  .cdk-overlay-pane.info-modal {
+    width: auto !important;
+  }
+
   @media screen and (min-width: 1280px) {
     .cdk-overlay-pane {
       width: 390px !important;
@@ -358,6 +384,13 @@ style.textContent = `
 
     .cdk-overlay-pane {
       width: calc(100vw - 22px) !important;
+    }
+  }
+
+  @media screen and (max-width: 1300px) {
+    mat-dialog-content[_ngcontent-ng-c3791781560] {
+      overflow-x: auto;
+      padding-right: 0;
     }
   }
 `;
@@ -494,7 +527,7 @@ function getSendeleistungForRow(protokollRow) {
         // The value is stored in the right-hand cell.
         // Return immediately once it was found, because the lookup is complete.
         if (label === 'Sendeleistung') {
-          return tds[1].textContent.trim(); // Found the transmission power for this station block
+          return tds[1].getAttribute('data-value'); // Found the transmission power for this station block
         }
 
         // If the next "Protokoll(e)" row is encountered first, that means the current station block ended before a Sendeleistung row appeared.
@@ -515,22 +548,25 @@ function resolveStation(protokolle, sendeleistung, table, currentRow) {
   // If the exact protocol string belongs to one operator's known list, return that operator immediately.
   if (protokolleA1.includes(protokolle)) {
     return [true, labelA1, colorA1];
-  } else if (protokolleTmobile.includes(protokolle)) {
-    return [true, labelTmobile, colorTMobile];
+  //} else if (protokolleTmobile.includes(protokolle)) {
+  //  return [true, labelTmobile, colorTMobile];
   } else if (protokolleDrei.includes(protokolle)) {
     return [true, labelDrei, colorDrei];
-  } else if (protokolle === 'GSM, LTE' || protokolle === 'LTE') {
+  } else if ((sendeleistung === '135' && (protokolle === 'GSM, LTE' || protokolle === 'LTE')) || (sendeleistung === '350' && protokolle === 'GSM, LTE')) {
     // These protocol labels are ambiguous because more than one operator uses them. 
-    // In this case transmission power is used as a tie-breaker.
-    // That means this branch is not just a string match; it is a rule-based disambiguation step that depends on the surrounding row context.
-    if (
-      (sendeleistung === '135,00 W' && (protokolle === 'GSM, LTE' || protokolle === 'LTE')) ||
-      (sendeleistung === '350,00 W' && protokolle === 'GSM, LTE')
-    ) {
-      // This power/protocol combination maps to Drei in the current ruleset.
-      return [true, labelDrei, colorDrei];
-    } else {
-      // If the power does not match the Drei-specific case, fall back to A1.
+    // In this case the transmission power value is used as a tie-breaker.
+    // These power/protocol combinations map to Drei in the current ruleset.
+    return [true, labelDrei, colorDrei];
+  } else if (protokolleA1oderTmobile.includes(protokolle)) {
+    // These protocol labels are ambiguous because more than one operator uses them.
+    // In this case these protocol labels are used by A1 and T-Mobile.
+    // Here the transmission power decimal places are used as a tie-breaker.
+    sendeleistung_decimal_places = sendeleistung.toString().split('.')[1].length
+    if ([6,7,8].includes(sendeleistung_decimal_places)) {
+      // These power/protocol combinations map to T-Mobile in the current ruleset.
+      return [true, labelTmobile, colorTMobile];
+    } else if ([12,13,14].includes(sendeleistung_decimal_places)) {
+      // These power/protocol combinations map to A1 in the current ruleset.
       return [true, labelA1, colorA1];
     }
   }
@@ -570,7 +606,8 @@ function runExtensionLogic() {
       // Make sure that there is still a value available in latestLeistungen before trying to replace the current cell content
       if (leistungIndex < latestLeistungen.length) {
         // Replace the value cell with the next leistung value and append W for watts
-        tds[1].textContent = latestLeistungen[leistungIndex] + ' W';
+        tds[1].textContent = String(latestLeistungen[leistungIndex].toFixed(2)).replace('.', ',') + ' W';
+        tds[1].setAttribute('data-value', latestLeistungen[leistungIndex]);
 
         // Move to the next value so the next matching row gets the next entry from latestLeistungen
         leistungIndex++;

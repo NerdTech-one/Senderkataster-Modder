@@ -48,4 +48,8 @@ Lokalisierung auf Deutsch für den Microsoft Edge Add-Ons Store.
 - Mapping für GSM, 5G wurde hinzugefügt.
 
 ## Version 1.3.3
-- Darstellung des Menüs der Kartenmaterialauswahl korrigiert. 
+- Darstellung des Menüs der Kartenmaterialauswahl korrigiert.
+
+## Version 1.4.0
+- Überarbeitete Erkennung der Netzbetreiber nach dem Senderkataster Update vom 2. Dezember 2026.
+- Darstellungsoptimierungen für Informations- und Messwerte-Pop-ups.
